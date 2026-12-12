@@ -735,13 +735,9 @@ async function main() {
     run(pnpmCommand, ["prepare:runtime-assets"], buildEnv);
   }
 
-  if (!skipBuild) {
-    run(pnpmCommand, ["build"], buildEnv);
-  }
-
-  // Flavor-aware static splash: copy the flavor's startup mark to the renderer public dir
-  // before electron-builder packages it. This ensures the HTML startup shell shows the
-  // correct logo for each flavor (Kimi → kimivibe-mark.png; DeepSeek → deepseek-whale-white.png).
+  // Flavor-aware static splash: copy the flavor's startup mark into the renderer public dir
+  // BEFORE the renderer build, because Vite copies public/ into the built HTML shell.
+  // Copying after the build leaves the previous flavor's logo in the packaged splash.
   runTimedSync("bundle:copy-startup-logo", () => {
     const rendererPublicDir = resolve(desktopRoot, "src", "renderer", "public");
     mkdirSync(rendererPublicDir, { recursive: true });
@@ -755,6 +751,8 @@ async function main() {
       sourcePath = resolve(desktopRoot, "..", "ui", "src", "assets", "Claude-mark.png");
     } else if (desktopProductFlavor === "mini") {
       sourcePath = resolve(desktopRoot, "..", "ui", "src", "assets", "MiniMax-splash.png");
+    } else if (desktopProductFlavor === "twin") {
+      sourcePath = resolve(desktopRoot, "..", "ui", "src", "assets", "brand", "twin-logo.png");
     } else {
       sourcePath = resolve(
         desktopRoot,
@@ -777,6 +775,10 @@ async function main() {
       );
     }
   });
+
+  if (!skipBuild) {
+    run(pnpmCommand, ["build"], buildEnv);
+  }
 
   await runTimedAsync("bundle:electron-builder", () =>
     runElectronBuilderWithRetry(buildArgs, buildEnv),
