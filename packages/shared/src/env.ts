@@ -50,8 +50,24 @@ export function normalizeZCodeProductFlavor(
   return zcodeEnv === "production" ? "production" : "preview";
 }
 
+/**
+ * 桌面 Main/Host 通过编译期 define 固定身份；但共享的 CLI/Agent bundle（zcode.cjs）
+ * 没有这个 define，会在运行时回落到 production → `.deepvibe`，导致各 Flavor 的
+ * Session-DB 全写进 DeepVibe。桌面启动 Agent/Host 时显式注入 ZCODE_PRODUCT_FLAVOR，
+ * 这里只在编译期值缺失时读取它，保证所有 Flavor 使用各自的数据目录。
+ */
+function readRuntimeProductFlavor(): string | undefined {
+  if (typeof process === "undefined") {
+    return undefined;
+  }
+  return process.env?.ZCODE_PRODUCT_FLAVOR;
+}
+
+const COMPILE_TIME_PRODUCT_FLAVOR =
+  typeof __ZCODE_PRODUCT_FLAVOR__ !== "undefined" ? __ZCODE_PRODUCT_FLAVOR__ : undefined;
+
 export const ZCODE_PRODUCT_FLAVOR = normalizeZCodeProductFlavor(
-  typeof __ZCODE_PRODUCT_FLAVOR__ !== "undefined" ? __ZCODE_PRODUCT_FLAVOR__ : undefined,
+  COMPILE_TIME_PRODUCT_FLAVOR ?? readRuntimeProductFlavor(),
   ZCODE_ENV,
 );
 
@@ -92,7 +108,15 @@ export const VIBE_FIXED_PROVIDER_TEMPLATE_ID =
  * würde den fest gebundenen Anbieter entfernen. Dann bleibt die gebündelte Config
  * die Wahrheit; neue Modelle trägt der Nutzer in den Einstellungen nach.
  */
-export const VIBE_DISABLE_BUILTIN_REMOTE = ZCODE_PRODUCT_FLAVOR === "twin";
+// Upstream-CDN-Builtin-Configs überschreiben Flavor-Korrekturen (z. B. den
+// internationalen MiniMax-Endpoint). Die Vibe-Forks liefern ihre eigene
+// gebündelte Provider-Config und laden daher keine Remote-Releases.
+export const VIBE_DISABLE_BUILTIN_REMOTE =
+  ZCODE_PRODUCT_FLAVOR === "kimi" ||
+  ZCODE_PRODUCT_FLAVOR === "lama" ||
+  ZCODE_PRODUCT_FLAVOR === "klaus" ||
+  ZCODE_PRODUCT_FLAVOR === "mini" ||
+  ZCODE_PRODUCT_FLAVOR === "twin";
 
 /** DeepSeek-Filter (heute für alle Flavors, siehe Bindung oben). */
 export const IS_DEEPSEEK_STANDALONE = VIBE_FIXED_PROVIDER_TEMPLATE_ID === "deepseek";
@@ -111,9 +135,9 @@ export interface VibePersona {
  * Neue Flavors (kimi/lama/mavis/…) ergänzen hier ihren Eintrag.
  */
 const VIBE_PERSONA_BY_FLAVOR: Record<ZCodeProductFlavor, VibePersona> = {
-  production: { name: "Seeky", productName: "DeepVibe", providerLabel: "DeepSeek" },
-  preview: { name: "Seeky", productName: "DeepVibe", providerLabel: "DeepSeek" },
-  deepseek: { name: "Seeky", productName: "DeepVibe", providerLabel: "DeepSeek" },
+  production: { name: "Ziggy", productName: "DeepVibe", providerLabel: "DeepSeek" },
+  preview: { name: "Ziggy", productName: "DeepVibe", providerLabel: "DeepSeek" },
+  deepseek: { name: "Ziggy", productName: "DeepVibe", providerLabel: "DeepSeek" },
   kimi: { name: "Kimi", productName: "KimiVibe", providerLabel: "Kimi" },
   lama: { name: "Lama", productName: "LamaVibe", providerLabel: "Ollama" },
   klaus: { name: "Klaus", productName: "KlausVibe", providerLabel: "Claude" },

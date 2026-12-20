@@ -1,3 +1,4 @@
+import type { ZCodeTaskMoveResult } from "./moveTask.js";
 /* eslint-disable max-lines -- ZCode task wrapper service 接口集中承载 app/runtime API，拆散会让替换阶段更难追踪。 */
 import type { Event } from "@zcode/rpc";
 import { ServiceChannels } from "@zcode/shared";
@@ -196,6 +197,20 @@ export interface ZCodeTaskReadyOutcome {
  * UI、remote controller 通过这层访问 task wrapper 状态；核心 session 状态由
  * ZCode Agent server 维护，新功能应优先走 IZCodeSessionService。
  */
+export interface ZCodeWorkspaceRelinkResult {
+  oldPath: string;
+  newPath: string;
+  oldProjectIds: string[];
+  newProjectId: string;
+  sessions: number;
+  tasks: number;
+  archived: number;
+  pinned: number;
+  groupMembers: number;
+  automations: number;
+  backupDir?: string;
+}
+
 export interface IZCodeTaskService {
   // ---- 生命周期 ----
 
@@ -693,6 +708,19 @@ export interface IZCodeTaskService {
     workspacePath: string;
     workspaceIdentity?: string;
   }): Promise<ZCodeTaskMeta>;
+
+  /**
+   * 将本地 workspace 迁移到新的工作目录，保留会话、消息、任务、分组、自动化、
+   * 归档/置顶状态和项目记忆。远程 workspace 暂不支持。调用前宿主会释放该
+   * workspace 的 Agent；DeepVibe 需处于空闲状态。
+   */
+  relinkWorkspace(params: {
+    workspacePath: string;
+    newWorkspacePath: string;
+  }): Promise<ZCodeWorkspaceRelinkResult>;
+
+  /** Moves a single local task/session to another workspace directory. */
+  moveTask(params: { taskId: string; toWorkspacePath: string }): Promise<ZCodeTaskMoveResult>;
 
   /** 基于 source task 的会话配置新建一个空白分支，用于重新编辑某条用户输入。 */
   branchTaskFromPrompt(params: {

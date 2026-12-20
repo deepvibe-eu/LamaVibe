@@ -26,7 +26,7 @@ test("detects the Gemini endpoint", () => {
   assert.equal(isGeminiEndpoint(undefined), false);
 });
 
-test("strips store and stream_options for Gemini", async () => {
+test("strips unsupported fields for Gemini but keeps stream_options", async () => {
   const { bodies, fetchImpl } = recorder();
   const wrapped = createGeminiRequestCompatFetch(fetchImpl);
   const body = JSON.stringify({
@@ -46,6 +46,24 @@ test("strips store and stream_options for Gemini", async () => {
   });
   assert.deepEqual(JSON.parse(bodies[0]!), {
     model: "gemini-3.8-flash",
+    stream_options: { include_usage: true },
+    messages: [{ role: "user", content: "Hallo" }],
+  });
+});
+
+test("injects include_usage for Gemini streaming requests", async () => {
+  const { bodies, fetchImpl } = recorder();
+  const wrapped = createGeminiRequestCompatFetch(fetchImpl);
+  const body = JSON.stringify({
+    model: "gemini-3.5-flash-lite",
+    stream: true,
+    messages: [{ role: "user", content: "Hallo" }],
+  });
+  await wrapped(GEMINI_URL, { method: "POST", body });
+  assert.deepEqual(JSON.parse(bodies[0]!), {
+    model: "gemini-3.5-flash-lite",
+    stream: true,
+    stream_options: { include_usage: true },
     messages: [{ role: "user", content: "Hallo" }],
   });
 });
@@ -69,5 +87,5 @@ test("handles Request objects", async () => {
     body: JSON.stringify({ store: false, stream_options: {}, messages: [] }),
   });
   await wrapped(request);
-  assert.deepEqual(JSON.parse(bodies[0]!), { messages: [] });
+  assert.deepEqual(JSON.parse(bodies[0]!), { stream_options: {}, messages: [] });
 });
